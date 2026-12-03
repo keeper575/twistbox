@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
+<title>Twistbox</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#151b26">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one-screen app. Top bar (name + size), stats strip, full-bleed 3D stage, thumb-reach action bar. */
+:root {
+  --ink: #151b26;        /* table felt */
+  --ink-2: #1e2633;      /* raised panel */
+  --ink-3: #2a3444;      /* control fill */
+  --line: #364256;
+  --paper: #eef1f6;      /* main text */
+  --muted: #93a0b5;
+  --brass: #f0b54a;      /* accent */
+  --brass-ink: #2a1d05;
+  --good: #5fd39a;
+  --display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none;
+}
+.app {
+  height: 100%;
+  display: flex; flex-direction: column;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 720px; margin: 0 auto;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.brand h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+.sizes { display: flex; background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.sizes button {
+  font: 600 0.9rem var(--mono); color: var(--muted); background: transparent; border: 0;
+  padding: 7px 13px; border-radius: 999px; cursor: pointer; min-height: 36px;
+}
+.sizes button[aria-pressed="true"] { background: var(--brass); color: var(--brass-ink); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; min-width: 0; }
+.stat .k { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.stat .v { font: 600 1.25rem var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage {
+  flex: 1; min-height: 0; position: relative; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 40%, #243046 0%, var(--ink) 70%);
+  border: 1px solid var(--line);
+}
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hint {
+  position: absolute; left: 12px; right: 12px; bottom: 10px; text-align: center;
+  font-size: 0.78rem; color: var(--muted); pointer-events: none; transition: opacity .4s;
+}
+.actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; }
+.actions button {
+  font: 700 0.9rem var(--display); color: var(--paper); background: var(--ink-3);
+  border: 1px solid var(--line); border-radius: 14px; min-height: 50px; cursor: pointer; padding: 0 8px;
+}
+.actions button.primary { background: var(--brass); color: var(--brass-ink); border-color: transparent; }
+.actions button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.win {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(10, 14, 20, 0.55); backdrop-filter: blur(2px);
+}
+.win .card {
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px;
+  text-align: center; display: grid; gap: 10px; width: min(300px, 86%);
+}
+.win h2 { margin: 0; font-size: 1.5rem; color: var(--good); }
+.win p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.win .big { font: 600 2rem var(--mono); color: var(--paper); }
+.win button { font: 700 1rem var(--display); background: var(--brass); color: var(--brass-ink); border: 0; border-radius: 12px; min-height: 46px; cursor: pointer; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 380px) {
+  .brand h1 { font-size: 1.05rem; }
+  .sizes button { padding: 6px 10px; }
+  .actions button { font-size: 0.82rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <polygon points="16,3 28,10 16,17 4,10" fill="#f0b54a"/>
+        <polygon points="4,10 16,17 16,30 4,23" fill="#3f8cff"/>
+        <polygon points="28,10 16,17 16,30 28,23" fill="#ef4f4f"/>
+      </svg>
+      <h1>Twistbox</h1>
+    </div>
+    <div class="sizes" role="group" aria-label="Puzzle size">
+      <button id="size2" data-n="2" aria-pressed="false">2×2</button>
+      <button id="size3" data-n="3" aria-pressed="true">3×3</button>
+      <button id="size4" data-n="4" aria-pressed="false">4×4</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="k">Time</div><div class="v" id="time">0:00.0</div></div>
+    <div class="stat"><div class="k">Moves</div><div class="v" id="moves">0</div></div>
+    <div class="stat"><div class="k">Best</div><div class="v" id="best">–</div></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">Loading the puzzle…</div>
+    <div class="hint" id="hint">Swipe across a face to turn a layer. Drag the background to look around. Pinch to zoom.</div>
+    <div class="win" id="win" hidden>
+      <div class="card">
+        <h2>Solved</h2>
+        <div class="big" id="winTime">0:00.0</div>
+        <p id="winDetail">0 moves</p>
+        <button id="again">Scramble again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="scramble" class="primary">Scramble</button>
+    <button id="undo">Undo</button>
+    <button id="view">Center</button>
+    <button id="reset">Reset</button>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  if (typeof THREE === "undefined") {
+    document.getElementById("loading").textContent = "Couldn't load the 3D engine. Check your connection and reload.";
+    return;
+  }
+  document.getElementById("loading").hidden = true;
+
+  // ---------- storage helpers (optional) ----------
+  function load(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }
+  function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+  // ---------- face colours (direction -> colour) ----------
+  const FACE = [
+    { n: new THREE.Vector3( 1, 0, 0), c: 0xe8453c }, // right  red
+    { n: new THREE.Vector3(-1, 0, 0), c: 0xff8a1f }, // left   orange
+    { n: new THREE.Vector3( 0, 1, 0), c: 0xf4f4ef }, // top    white
+    { n: new THREE.Vector3( 0,-1, 0), c: 0xffd232 }, // bottom yellow
+    { n: new THREE.Vector3( 0, 0, 1), c: 0x23a55a }, // front  green
+    { n: new THREE.Vector3( 0, 0,-1), c: 0x2f6fe4 }, // back   blue
+  ];
+  const AXES = ["x", "y", "z"];
+
+  // ---------- three.js setup ----------
+  const stage = document.getElementById("stage");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 0.45));
+  const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(3, 6, 8); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-6, -2, 4); scene.add(fill);
+
+  const puzzle = new THREE.Group(); // user-orbited frame; layer moves happen in its local space
+  scene.add(puzzle);
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.55, metalness: 0.1 });
+  const stickerMats = FACE.map(f => new THREE.MeshStandardMaterial({ color: f.c, roughness: 0.35, metalness: 0.0 }));
+  function roundedSquare(size, r) {
+    const s = size / 2, sh = new THREE.Shape();
+    sh.moveTo(-s + r, -s); sh.lineTo(s - r, -s); sh.quadraticCurveTo(s, -s, s, -s + r);
+    sh.lineTo(s, s - r); sh.quadraticCurveTo(s, s, s - r, s); sh.lineTo(-s + r, s);
+    sh.quadraticCurveTo(-s, s, -s, s - r); sh.lineTo(-s, -s + r); sh.quadraticCurveTo(-s, -s, -s + r, -s);
+    return new THREE.ShapeGeometry(sh, 4);
+  }
+  const bodyGeo = new THREE.BoxGeometry(0.97, 0.97, 0.97);
+  const stickerGeo = roundedSquare(0.84, 0.12);
+
+  let N = 3;
+  let cubies = [];
+  let stickers = [];
+  const state = { moves: 0, startTime: 0, elapsed: 0, running: false, scrambled: false, solved: true, history: [] };
+
+  function build(n) {
+    N = n;
+    cubies.forEach(c => puzzle.remove(c));
+    cubies = []; stickers = [];
+    const h = (N - 1) / 2;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
+      const x = i - h, y = j - h, z = k - h;
+      const outer = Math.abs(x) === h || Math.abs(y) === h || Math.abs(z) === h;
+      if (!outer) continue;
+      const cubie = new THREE.Group();
+      cubie.position.set(x, y, z);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      cubie.add(body);
+      FACE.forEach((f, fi) => {
+        const p = new THREE.Vector3(x, y, z);
+        if (Math.abs(p.dot(f.n) - h) > 1e-6) return;
+        const st = new THREE.Mesh(stickerGeo, stickerMats[fi]);
+        st.position.copy(f.n).multiplyScalar(0.487);
+        st.lookAt(f.n.clone().multiplyScalar(2));
+        st.userData = { face: fi, normal: f.n.clone() };
+        cubie.add(st); stickers.push(st);
+      });
+      puzzle.add(cubie); cubies.push(cubie);
+    }
+    fitCamera();
+  }
+
+  // ---------- camera / view ----------
+  let zoom = 1;
+  function defaultView() {
+    puzzle.quaternion.identity();
+    puzzle.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -Math.PI / 4.6);
+    puzzle.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), Math.PI / 6.5);
+    zoom = 1; fitCamera();
+  }
+  function fitCamera() {
+    const w = stage.clientWidth || 1, hgt = stage.clientHeight || 1;
+    camera.aspect = w / hgt;
+    const radius = N * 0.8;
+    const fovV = THREE.MathUtils.degToRad(camera.fov);
+    const fovH = 2 * Math.atan(Math.tan(fovV / 2) * camera.aspect);
+    const dist = radius / Math.sin(Math.min(fovV, fovH) / 2) * 1.02;
+    camera.position.set(0, 0, dist / zoom);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    fitCamera();
+  }
+  window.addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  // ---------- moves ----------
+  const queue = [];
+  let anim = null;
+  const TURN_MS = 170, SCRAMBLE_MS = 55;
+
+  function layerCubies(axis, layer) {
+    return cubies.filter(c => Math.abs(c.position[axis] - layer) < 0.1);
+  }
+  function enqueue(move, opts) { queue.push(Object.assign({}, move, opts)); }
+
+  function startNext() {
+    if (anim || !queue.length) return;
+    const m = queue.shift();
+    const pivot = new THREE.Object3D();
+    puzzle.add(pivot);
+    layerCubies(m.axis, m.layer).forEach(c => pivot.attach(c));
+    const axisVec = new THREE.Vector3(m.axis === "x" ? 1 : 0, m.axis === "y" ? 1 : 0, m.axis === "z" ? 1 : 0);
+    anim = { m, pivot, axisVec, t0: performance.now(), dur: m.fast ? SCRAMBLE_MS : TURN_MS };
+  }
+  function finishAnim() {
+    const { m, pivot, axisVec } = anim;
+    pivot.quaternion.setFromAxisAngle(axisVec, m.dir * Math.PI / 2);
+    pivot.updateMatrixWorld(true);
+    pivot.children.slice().forEach(c => {
+      puzzle.attach(c);
+      const h2 = N % 2 === 0 ? 0.5 : 0;
+      ["x", "y", "z"].forEach(a => { c.position[a] = Math.round(c.position[a] - h2) + h2; });
+      // snap rotation to exact multiples of 90°
+      const mtx = new THREE.Matrix4().makeRotationFromQuaternion(c.quaternion);
+      mtx.elements = mtx.elements.map(v => Math.round(v));
+      c.quaternion.setFromRotationMatrix(mtx);
+    });
+    puzzle.remove(pivot);
+    anim = null;
+    if (m.user) onUserMoveDone();
+    if (m.onDone) m.onDone();
+  }
+  function stepAnim(now) {
+    if (!anim) startNext();
+    if (!anim) return;
+    const t = Math.min(1, (now - anim.t0) / anim.dur);
+    const e = t < 1 ? 1 - Math.pow(1 - t, 3) : 1;
+    anim.pivot.quaternion.setFromAxisAngle(anim.axisVec, anim.m.dir * e * Math.PI / 2);
+    if (t >= 1) { finishAnim(); startNext(); }
+  }
+  function busy() { return !!anim || queue.length > 0; }
+
+  // ---------- game state ----------
+  const el = id => document.getElementById(id);
+  function fmt(ms) {
+    const s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60;
+    return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1);
+  }
+  function bestKey() { return "twistbox-best-" + N; }
+  function showBest() { const b = load(bestKey(), null); el("best").textContent = b ? fmt(b.t) : "–"; }
+  function updateStats() {
+    el("moves").textContent = state.moves;
+    const ms = state.running ? performance.now() - state.startTime : state.elapsed;
+    el("time").textContent = fmt(ms);
+    el("undo").disabled = !state.history.length || state.solved;
+  }
+
+  function isSolved() {
+    const seen = new Map(); // dir key -> face colour index
+    const v = new THREE.Vector3();
+    for (const st of stickers) {
+      v.copy(st.userData.normal).applyQuaternion(st.parent.quaternion);
+      const k = Math.round(v.x) + "," + Math.round(v.y) + "," + Math.round(v.z);
+      if (!seen.has(k)) seen.set(k, st.userData.face);
+      else if (seen.get(k) !== st.userData.face) return false;
+    }
+    return true;
+  }
+
+  function onUserMoveDone() {
+    if (!state.scrambled) return;
+    if (queue.some(q => q.user)) return;
+    if (isSolved()) {
+      state.running = false; state.elapsed = performance.now() - state.startTime;
+      state.solved = true; state.scrambled = false;
+      const prev = load(bestKey(), null);
+      const isBest = !prev || state.elapsed < prev.t;
+      if (isBest) save(bestKey(), { t: state.elapsed, m: state.moves });
+      showBest();
+      el("winTime").textContent = fmt(state.elapsed);
+      el("winDetail").textContent = state.moves + " moves on " + N + "×" + N + (isBest ? " · new best" : "");
+      el("win").hidden = false;
+      updateStats();
+    }
+  }
+
+  function userMove(move, isUndo) {
+    if (state.scrambled && !state.running) { state.running = true; state.startTime = performance.now(); }
+    state.moves++;
+    if (!isUndo) state.history.push(move);
+    if (state.scrambled) state.solved = false;
+    enqueue(move, { user: true });
+    hideHint();
+    updateStats();
+  }
+
+  function scramble() {
+    if (busy()) return;
+    el("win").hidden = true;
+    const h = (N - 1) / 2, count = { 2: 14, 3: 24, 4: 42 }[N];
+    const layers = []; for (let i = 0; i < N; i++) layers.push(i - h);
+    let lastAxis = null, sameAxisCount = 0;
+    for (let i = 0; i < count; i++) {
+      let axis;
+      do { axis = AXES[Math.floor(Math.random() * 3)]; } while (axis === lastAxis && sameAxisCount >= 1);
+      sameAxisCount = axis === lastAxis ? sameAxisCount + 1 : 0; lastAxis = axis;
+      let layer = layers[Math.floor(Math.random() * N)];
+      if (N === 3 && layer === 0 && Math.random() < 0.7) layer = Math.random() < 0.5 ? -1 : 1; // favour outer turns
+      enqueue({ axis, layer, dir: Math.random() < 0.5 ? 1 : -1 }, { fast: true });
+    }
+    // if the random scramble lands on solved (tiny chance), add one more turn
+    queue[queue.length - 1].onDone = () => {
+      if (isSolved()) { enqueue({ axis: "x", layer: h, dir: 1 }, { fast: true, onDone: armTimer }); } else armTimer();
+    };
+    state.moves = 0; state.elapsed = 0; state.running = false; state.history = []; state.solved = false; state.scrambled = false;
+    updateStats();
+  }
+  function armTimer() { state.scrambled = true; state.solved = false; updateStats(); }
+
+  function resetCube() {
+    if (busy()) return;
+    el("win").hidden = true;
+    build(N);
+    state.moves = 0; state.elapsed = 0; state.running = false; state.history = []; state.solved = true; state.scrambled = false;
+    updateStats();
+  }
+  function setSize(n) {
+    if (busy()) return;
+    document.querySelectorAll(".sizes button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.n === n)));
+    save("twistbox-size", n);
+    N = n; resetCube(); defaultView(); showBest();
+  }
+  function undo() {
+    if (busy() || !state.history.length || state.solved) return;
+    const m = state.history.pop();
+    userMove({ axis: m.axis, layer: m.layer, dir: -m.dir }, true);
+  }
+
+  // ---------- input: swipe to turn, drag to orbit, pinch to zoom ----------
+  const ray = new THREE.Raycaster();
+  const pointers = new Map();
+  let gesture = null; // {type:'turn'|'orbit'|'pending', ...}
+  let pinch = null;
+
+  function ndc(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  }
+  function toScreen(local) {
+    const v = local.clone(); puzzle.localToWorld(v); v.project(camera);
+    const r = renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2(v.x * r.width / 2, -v.y * r.height / 2);
+  }
+  function hitTest(ev) {
+    ray.setFromCamera(ndc(ev), camera);
+    const hits = ray.intersectObjects(cubies, true);
+    if (!hits.length) return null;
+    const p = puzzle.worldToLocal(hits[0].point.clone());
+    const h = N / 2;
+    let axis = null, best = 0;
+    AXES.forEach(a => { const d = Math.abs(p[a]); if (d > best) { best = d; axis = a; } });
+    if (best < h - 0.1) return null;
+    const normal = new THREE.Vector3(); normal[axis] = Math.sign(p[axis]);
+    let cubie = hits[0].object; while (cubie.parent && cubie.parent !== puzzle) cubie = cubie.parent;
+    if (cubie.parent !== puzzle) return null;
+    return { point: p, normal, cubie };
+  }
+
+  const canvas = renderer.domElement;
+  canvas.addEventListener("pointerdown", ev => {
+    canvas.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom };
+      gesture = { type: "orbit", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, two: true };
+      return;
+    }
+    if (pointers.size > 2) return;
+    const hit = hitTest(ev);
+    gesture = hit ? { type: "pending", hit, x0: ev.clientX, y0: ev.clientY }
+                  : { type: "orbit", x: ev.clientX, y: ev.clientY };
+  });
+  canvas.addEventListener("pointermove", ev => {
+    if (!pointers.has(ev.pointerId)) return;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!gesture) return;
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoom = THREE.MathUtils.clamp(pinch.z * d / pinch.d, 0.6, 1.8); fitCamera();
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      orbit(cx - gesture.x, cy - gesture.y); gesture.x = cx; gesture.y = cy;
+      return;
+    }
+    if (gesture.type === "orbit") {
+      orbit(ev.clientX - gesture.x, ev.clientY - gesture.y);
+      gesture.x = ev.clientX; gesture.y = ev.clientY;
+    } else if (gesture.type === "pending") {
+      const dx = ev.clientX - gesture.x0, dy = ev.clientY - gesture.y0;
+      if (Math.hypot(dx, dy) < 12) return;
+      decideTurn(gesture.hit, new THREE.Vector2(dx, dy));
+      gesture = { type: "done" };
+    }
+  });
+  function endPointer(ev) {
+    pointers.delete(ev.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) gesture = null;
+    else if (gesture && gesture.two) { const [a] = [...pointers.values()]; gesture = { type: "orbit", x: a.x, y: a.y }; }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    zoom = THREE.MathUtils.clamp(zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08), 0.6, 1.8); fitCamera();
+  }, { passive: false });
+
+  function orbit(dx, dy) {
+    const s = 0.008;
+    puzzle.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), dx * s);
+    puzzle.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), dy * s);
+    hideHint();
+  }
+
+  function decideTurn(hit, drag) {
+    if ((anim && !anim.m.user) || queue.some(q => !q.user)) return; // wait for the scramble to finish
+    const dragN = drag.clone().normalize();
+    const nAxis = AXES.find(a => hit.normal[a] !== 0);
+    const p0 = toScreen(hit.point);
+    let bestT = null, bestDot = 0;
+    AXES.filter(a => a !== nAxis).forEach(a => {
+      const t = new THREE.Vector3(); t[a] = 1;
+      const s = toScreen(hit.point.clone().add(t.clone().multiplyScalar(0.5))).sub(p0);
+      if (s.length() < 1e-3) return;
+      const d = s.normalize().dot(dragN);
+      if (Math.abs(d) > Math.abs(bestDot)) { bestDot = d; bestT = t; }
+    });
+    if (!bestT) return;
+    const t = bestT.multiplyScalar(Math.sign(bestDot));
+    const r = new THREE.Vector3().crossVectors(hit.normal, t); // rotating +90° about r moves the face point along t
+    const axis = AXES.find(a => Math.abs(r[a]) > 0.5);
+    const dir = Math.sign(r[axis]);
+    const layer = hit.cubie.position[axis];
+    userMove({ axis, layer, dir });
+  }
+
+  let hintHidden = false;
+  function hideHint() { if (!hintHidden) { hintHidden = true; el("hint").style.opacity = "0"; } }
+
+  // ---------- buttons ----------
+  document.querySelectorAll(".sizes button").forEach(b => b.addEventListener("click", () => setSize(+b.dataset.n)));
+  el("scramble").addEventListener("click", scramble);
+  el("again").addEventListener("click", scramble);
+  el("undo").addEventListener("click", undo);
+  el("view").addEventListener("click", defaultView);
+  el("reset").addEventListener("click", resetCube);
+
+  // ---------- loop ----------
+  function frame(now) {
+    stepAnim(now);
+    if (state.running) el("time").textContent = fmt(now - state.startTime);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  const startN = [2, 3, 4].includes(load("twistbox-size", 3)) ? load("twistbox-size", 3) : 3;
+  document.querySelectorAll(".sizes button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.n === startN)));
+  build(startN); defaultView(); resize(); showBest(); updateStats();
+  requestAnimationFrame(frame);
+
+  // Offline support when installed as an app (ignored inside previews)
+  if (document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // test hook
+  window.__twistbox = { get queue() { return queue; }, isSolved, scramble, userMove, busy, state, setSize, get N() { return N; }, cubies: () => cubies };
+})();
+</script>
+</body>
+</html>
